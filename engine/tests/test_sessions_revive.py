@@ -95,7 +95,20 @@ class TestSessionsReviveAPI(unittest.TestCase):
         status, body = self._post("/api/sessions-revive/pin", {"session_id": "s1", "outcome_line": "walk-back"})
         self.assertEqual(status, 200)
         self.assertTrue(body["ok"])
-        self.assertIn(["pin", "s1", "--outcome", "walk-back"], self.stub.argv_tail)
+        self.assertIn(["pin", "s1", "--outcome=walk-back"], self.stub.argv_tail)
+
+    def test_pin_outcome_starting_with_dash_stays_one_argument(self):
+        self._post("/api/sessions-revive/pin", {"session_id": "s1", "outcome_line": "- review the PR"})
+        self.assertIn(["pin", "s1", "--outcome=- review the PR"], self.stub.argv_tail)
+
+    def test_post_without_json_content_type_is_415(self):
+        req = urllib.request.Request(self.base_url + "/api/sessions-revive/wake", method="POST",
+                                     data=json.dumps({"session_id": "s1"}).encode(),
+                                     headers={"Content-Type": "text/plain"})
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            urllib.request.urlopen(req)
+        self.assertEqual(ctx.exception.code, 415)
+        self.assertEqual(self.stub.argv_full, [])
 
     def test_post_wake_enqueues_dag(self):
         status, _ = self._post("/api/sessions-revive/wake", {"session_id": "s1"})

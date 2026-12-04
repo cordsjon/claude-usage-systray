@@ -91,7 +91,8 @@ def _verb(*args: str) -> dict:
 
 
 def pin(session_id: str, outcome_line: str) -> dict:
-    return _verb("pin", session_id, "--outcome", outcome_line)
+    # One argv token: a line starting with '-' must not read as an option.
+    return _verb("pin", session_id, f"--outcome={outcome_line}")
 
 
 def unpin(session_id: str) -> dict:

@@ -233,6 +233,12 @@ def _make_handler_class(
             if verb not in ("pin", "unpin", "reached", "wake"):
                 _json_response(self, {"error": "Not found"}, 404)
                 return
+            # application/json forces a CORS preflight, which this server never answers,
+            # so another site's page cannot fire a wake (a text/plain POST needs none).
+            ctype = (self.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if ctype != "application/json":
+                _json_response(self, {"error": "Content-Type must be application/json"}, 415)
+                return
             data, err = self._read_json_body()
             if err:
                 return

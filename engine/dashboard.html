@@ -422,6 +422,20 @@
   [data-help]:focus-visible { outline: 1px dotted var(--cyan); outline-offset: 2px; }
   .help-pop { position: fixed; z-index: 1000; display: none; max-width: 320px; background: var(--bg-elevated); border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; font-family: var(--font); font-size: 11px; font-weight: 400; line-height: 1.5; letter-spacing: normal; text-transform: none; color: var(--text); box-shadow: 0 4px 12px rgba(0,0,0,0.4); }
   .help-pop--pinned { border-color: var(--cyan); }
+
+  /* Sessions tab (session revive) */
+  .sr-dash { max-width: 1100px; margin: 0 auto; }
+  .sr-filters { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; font-size: 12px; color: var(--text-dim); }
+  .sr-filters select { background: var(--bg-card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; font-family: var(--font); font-size: 12px; }
+  .sr-status { font-family: var(--mono); font-size: 11px; color: var(--text-muted); }
+  .sr-status--stale { color: var(--red); }
+  .sr-title { font-family: var(--font); color: var(--text); max-width: 260px; }
+  .sr-sub { display: block; font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .sr-live { color: var(--green); }
+  .sr-tagged { color: var(--amber); }
+  .sr-btn { background: var(--bg-elevated); color: var(--text-dim); border: 1px solid var(--border); border-radius: 5px; padding: 2px 7px; margin: 0 2px 2px 0; font-family: var(--font); font-size: 11px; cursor: pointer; }
+  .sr-btn:hover { color: var(--text); border-color: var(--cyan); }
+  .sr-btn:disabled { opacity: 0.5; cursor: wait; }
 </style>
 </head>
 <body>
@@ -447,6 +461,7 @@
     <button class="tab-btn" data-tab="efficiency">Efficiency</button>
     <button class="tab-btn" data-tab="habits">Habits</button>
     <button class="tab-btn" data-tab="tenets">Tenets</button>
+    <button class="tab-btn" data-tab="sessions">Sessions</button>
     <button class="tab-btn" data-tab="overview">Overview</button>
   </div>
   <div class="tab-bar__right">
@@ -1249,6 +1264,23 @@
     </div>
 
     <div class="footer">Tenets &middot; [TENET: name] annotations in Claude responses &middot; Refreshes every 5 min</div>
+  </div>
+</div>
+
+<!-- ═══ TAB: SESSIONS (session revive — 00_Governance session_ledger.py) ═══ -->
+<div class="tab-panel" id="tab-sessions">
+  <div class="sr-dash">
+    <div class="sr-filters">
+      <label data-help="Repo most of the session&#x27;s Concord tasks&#x27; expected files live in; &#x27;unmapped&#x27; when its tasks name no repo path." tabindex="0">Project
+        <select id="sr-project"><option value="">all</option></select></label>
+      <label data-help="Roadmap epic of the first story the session works on; &#x27;(no epic)&#x27; when none of its stories is on the roadmap." tabindex="0">Epic
+        <select id="sr-epic"><option value="">all</option></select></label>
+      <label data-help="Hide sessions seen in the last 30 minutes (Concord presence or transcript write); those read their own messages." tabindex="0">
+        <input type="checkbox" id="sr-dormant" checked> dormant only</label>
+      <span class="sr-status" id="sr-status">--</span>
+    </div>
+    <div id="sr-groups"></div>
+    <div class="footer">Sessions &middot; sessions that still own an open outcome: an open Concord task, a story not Done, a queued message or an open pin &middot; Refreshes every 60 s while open</div>
   </div>
 </div>
 
@@ -4345,6 +4377,146 @@ loadCandidates();
 document.querySelectorAll('.tab-btn').forEach(function(btn) {
   if (btn.dataset.tab === 'habits') btn.addEventListener('click', function() { loadCandidates(); });
 });
+
+// ─── Sessions tab (session revive) ──────────────────────────────
+// Rows come from GET /api/sessions-revive (00_Governance session_ledger.py list);
+// the buttons POST to /api/sessions-revive/{wake,pin,unpin,reached} and refetch.
+var srRows = [];
+
+var SR_COLS = [
+  ['Session', 'First 8 characters of the Claude Code session id (hover a row id for all of it).'],
+  ['State', 'live = seen in the last 30 minutes (Concord presence or transcript write); dormant = time since then.'],
+  ['Title', 'The session&#x27;s first operator prompt, truncated; below it the Concord summary.'],
+  ['Size', 'Transcript size on disk. A wake replays the saved context, so its token cost grows with this.'],
+  ['Stories', 'BACKLOG stories among the session&#x27;s Concord task ids, with their status.'],
+  ['Outcome', 'open = an open task, a story not Done, a queued message or an open pin; reached = none left. A pin shows its outcome line.'],
+  ['Queue', 'Concord messages waiting for this session (sent, not expired), how many carry the [wake] tag, and when the soonest expires.'],
+  ['Exp 7d', 'Messages to this session that expired unread in the last 7 days.'],
+  ['Actions', 'wake = queue a forced resume on the session-revive DAG (costs tokens); pin / unpin = hold an outcome open for it; reached = close the pinned outcome.']
+];
+
+function srAge(iso) {
+  if (!iso) return '';
+  var sec = (Date.now() - new Date(iso).getTime()) / 1000;
+  if (sec < 3600) return Math.max(0, Math.floor(sec / 60)) + 'm';
+  if (sec < 172800) return Math.floor(sec / 3600) + 'h';
+  return Math.floor(sec / 86400) + 'd';
+}
+
+function srIn(sec) {
+  if (sec === null || sec === undefined) return '';
+  return sec < 3600 ? Math.max(0, Math.floor(sec / 60)) + 'm' : Math.floor(sec / 3600) + 'h';
+}
+
+function srFill(select, values) {
+  var keep = select.value;
+  select.innerHTML = '<option value="">all</option>' + values.map(function(v) {
+    return '<option value="' + escapeHtml(v) + '">' + escapeHtml(v) + '</option>';
+  }).join('');
+  if (values.indexOf(keep) >= 0) select.value = keep;
+}
+
+function srRowHtml(r) {
+  var sid = escapeHtml(r.session_id);
+  var state = r.live ? '<span class="sr-live">live</span>' : 'dormant ' + srAge(r.last_active);
+  var stories = (r.stories || []).map(function(s) {
+    return escapeHtml(s.us_code) + ' <span class="sr-sub" style="display:inline">(' + escapeHtml(s.status) + ')</span>';
+  }).join('<br>') || '—';
+  var outcome = escapeHtml(r.outcome) + (r.pinned ? ' &middot; pinned<span class="sr-sub">' + escapeHtml(r.pin_outcome || '') + '</span>' : '');
+  var queue = r.queued_count + (r.wake_count ? ' <span class="sr-tagged">[' + r.wake_count + ' tagged]</span>' : '')
+    + (r.expires_in_s !== null && r.expires_in_s !== undefined ? '<span class="sr-sub">expires in ' + srIn(r.expires_in_s) + '</span>' : '');
+  var acts = '<button class="sr-btn" data-act="wake" data-sid="' + sid + '">wake</button>'
+    + (r.pinned ? '<button class="sr-btn" data-act="unpin" data-sid="' + sid + '">unpin</button>'
+                : '<button class="sr-btn" data-act="pin" data-sid="' + sid + '">pin</button>')
+    + (r.pinned && r.outcome === 'open' ? '<button class="sr-btn" data-act="reached" data-sid="' + sid + '">reached</button>' : '');
+  return '<tr data-sid="' + sid + '">'
+    + '<td title="' + sid + '">' + sid.slice(0, 8) + '</td>'
+    + '<td>' + state + '</td>'
+    + '<td class="sr-title">' + escapeHtml(r.title || '(no prompt)') + (r.summary ? '<span class="sr-sub">' + escapeHtml(r.summary) + '</span>' : '') + '</td>'
+    + '<td class="num">' + ((r.transcript_bytes || 0) / 1048576).toFixed(1) + ' MB</td>'
+    + '<td>' + stories + '</td>'
+    + '<td>' + outcome + '</td>'
+    + '<td class="num">' + queue + '</td>'
+    + '<td class="num">' + (r.expired_7d || 0) + '</td>'
+    + '<td>' + acts + '</td></tr>';
+}
+
+function srRender() {
+  var project = document.getElementById('sr-project').value;
+  var epic = document.getElementById('sr-epic').value;
+  var dormant = document.getElementById('sr-dormant').checked;
+  var rows = srRows.filter(function(r) {
+    return (!project || r.project === project) && (!epic || (r.epic || '(no epic)') === epic) && (!dormant || !r.live);
+  });
+  var groups = {}, order = [];
+  rows.forEach(function(r) {
+    var key = r.project + ' › ' + (r.capability || '(no capability)') + ' › ' + (r.epic || '(no epic)');
+    if (!groups[key]) { groups[key] = []; order.push(key); }
+    groups[key].push(r);
+  });
+  var head = '<thead><tr>' + SR_COLS.map(function(c, i) {
+    var cls = (i === 3 || i === 6 || i === 7) ? ' class="num"' : '';
+    return '<th' + cls + ' data-help="' + c[1] + '" tabindex="0">' + c[0] + '</th>';
+  }).join('') + '</tr></thead>';
+  document.getElementById('sr-groups').innerHTML = order.length ? order.map(function(key) {
+    return '<div class="cb-table"><div class="cb-table__header">' + escapeHtml(key) + ' &middot; ' + groups[key].length
+      + '</div><table>' + head + '<tbody>' + groups[key].map(srRowHtml).join('') + '</tbody></table></div>';
+  }).join('') : '<div class="footer">No sessions match the filters.</div>';
+}
+
+function srLoad(force) {
+  var status = document.getElementById('sr-status');
+  fetch('/api/sessions-revive' + (force ? '?force=1' : ''))
+    .then(function(resp) { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.json(); })
+    .then(function(data) {
+      srRows = data.rows || [];
+      var uniq = function(f) { return srRows.map(f).filter(function(v, i, a) { return a.indexOf(v) === i; }).sort(); };
+      srFill(document.getElementById('sr-project'), uniq(function(r) { return r.project; }));
+      srFill(document.getElementById('sr-epic'), uniq(function(r) { return r.epic || '(no epic)'; }));
+      status.className = 'sr-status' + (data.stale ? ' sr-status--stale' : '');
+      status.textContent = srRows.length + ' sessions · as of ' + (data.generated_at || '?')
+        + (data.stale ? ' · STALE: ' + (data.error || 'ledger failed') : '');
+      srRender();
+    })
+    .catch(function(err) {
+      status.className = 'sr-status sr-status--stale';
+      status.textContent = 'load failed: ' + err.message;
+    });
+}
+
+document.getElementById('sr-groups').addEventListener('click', function(e) {
+  var btn = e.target.closest('.sr-btn');
+  if (!btn) return;
+  var act = btn.dataset.act, sid = btn.dataset.sid, body = {session_id: sid};
+  if (act === 'pin') {
+    var line = window.prompt('Outcome this session owns (one line):');
+    if (!line || !line.trim()) return;
+    body.outcome_line = line.trim();
+  } else if (act === 'wake' && !window.confirm('Wake ' + sid.slice(0, 8) + ' now? It resumes the session headless and costs tokens.')) {
+    return;
+  }
+  btn.disabled = true;
+  fetch('/api/sessions-revive/' + act, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .then(function(resp) { return resp.json().then(function(d) { return {ok: resp.ok, d: d}; }); })
+    .then(function(res) {
+      if (!res.ok) window.alert(act + ' failed: ' + (res.d.stderr || res.d.error || 'unknown error'));
+      srLoad(true);
+    })
+    .catch(function(err) { window.alert(act + ' failed: ' + err.message); btn.disabled = false; });
+});
+
+['sr-project', 'sr-epic', 'sr-dormant'].forEach(function(id) {
+  document.getElementById(id).addEventListener('change', srRender);
+});
+
+document.querySelectorAll('.tab-btn').forEach(function(btn) {
+  if (btn.dataset.tab === 'sessions') btn.addEventListener('click', function() { srLoad(false); });
+});
+
+setInterval(function() {
+  var activeTab = document.querySelector('.tab-btn.active');
+  if (activeTab && activeTab.dataset.tab === 'sessions') srLoad(false);
+}, 60000);
 
 </script>
 <!-- unified-search pill -->

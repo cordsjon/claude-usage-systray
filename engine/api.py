@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from engine import sessions_revive
 from engine.codeburn import get_codeburn_report
 from engine.db import UsageDB
 from engine.pe_poller import get_current_pe_status
@@ -202,6 +203,9 @@ def _make_handler_class(
                 self._handle_overview(query)
             elif path == "/pe/status":
                 self._handle_pe_status()
+            elif path == "/api/sessions-revive":
+                force = query.get("force", ["0"])[0] == "1"
+                _json_response(self, sessions_revive.fetch_rows(force=force))
             else:
                 _json_response(self, {"error": "Not found"}, 404)
 
@@ -219,8 +223,32 @@ def _make_handler_class(
                 self._handle_add_pattern()
             elif path.startswith("/pe/"):
                 self._handle_pe_control(path)
+            elif path.startswith("/api/sessions-revive/"):
+                self._handle_sessions_revive(path.rsplit("/", 1)[1])
             else:
                 _json_response(self, {"error": "Not found"}, 404)
+
+        def _handle_sessions_revive(self, verb: str):
+            """POST /api/sessions-revive/{pin,unpin,reached,wake} — {session_id, outcome_line?}."""
+            if verb not in ("pin", "unpin", "reached", "wake"):
+                _json_response(self, {"error": "Not found"}, 404)
+                return
+            data, err = self._read_json_body()
+            if err:
+                return
+            session_id = data.get("session_id") if isinstance(data, dict) else None
+            if not sessions_revive.valid_session_id(session_id):
+                _json_response(self, {"error": "missing or invalid 'session_id'"}, 400)
+                return
+            if verb == "pin":
+                line = " ".join(str(data.get("outcome_line") or "").split())[:200]
+                if not line:
+                    _json_response(self, {"error": "missing 'outcome_line'"}, 400)
+                    return
+                result = sessions_revive.pin(session_id, line)
+            else:
+                result = getattr(sessions_revive, verb)(session_id)
+            _json_response(self, result, 200 if result["ok"] else 502)
 
         def _serve_dashboard(self):
             global _dashboard_cache, _dashboard_mtime

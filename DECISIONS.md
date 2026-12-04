@@ -233,3 +233,15 @@
 **Justification:** Origin is a property of the prompt that starts a turn, so defining turns by origin requires deciding what starts a turn; measured 2026-11-23 on the live engine: 21,926 turns in 7 days vs 486 human prompts and 20,820 tool_result records, one-shot rate 0.988 computed on that unit. [TENET: fix-what-you-find]
 **Outcome:** applied
 **Ref:** 9b64f3d (HEAD when logged, not the work commit)
+
+
+## Q22 — US-CUS-ORIGIN-01 / RESEARCH R2, session 2026-11-23 — deviation
+
+**Question:** Should /api/codeburn default to origin=human (as AC-02 first said) or keep origin=all?
+**Options considered:** default human / default all + dashboard toggle defaulting to Operator
+**Chosen:** Keep: default all + dashboard toggle defaulting to Operator
+**Decided-by:** human
+**Justification:** Operator 2026-12-04 in /unblock: option 1 "keep it"
+**Outcome:** applied
+**Ref:** b91650c (HEAD when logged, not the work commit)
+**Supersedes:** Q20 — resolved

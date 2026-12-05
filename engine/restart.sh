@@ -4,12 +4,17 @@
 #
 # This mitigates “kill + sleep + curl verify” manual restarts by:
 #   1) killing the process listening on ENGINE_PORT
-#   2) restarting via engine/launcher.sh (reads token from Keychain)
+#   2) restarting via `launchctl kickstart -k` when the launchd job is loaded,
+#      else via engine/launcher.sh (reads token from Keychain)
 #   3) polling /api/status until updated_at is recent
 #
 set -euo pipefail
 
 ENGINE_PORT="${ENGINE_PORT:-17420}"
+# The engine binds one address, the tailnet IP by default (engine/api.py
+# create_server); probing 127.0.0.1 made verify time out on a healthy engine.
+ENGINE_HOST="${ENGINE_HOST:-100.92.111.112}"
+LAUNCHD_LABEL="${LAUNCHD_LABEL:-com.claude-usage-engine}"
 FRESHNESS_SECONDS="${FRESHNESS_SECONDS:-180}"
 START_TIMEOUT_SECONDS="${START_TIMEOUT_SECONDS:-20}"
 LOG_PATH="${LOG_PATH:-$HOME/.local/state/claude-usage-engine.log}"
@@ -67,7 +72,7 @@ start_engine() {
 }
 
 verify_engine() {
-  local url="http://127.0.0.1:${ENGINE_PORT}/api/status"
+  local url="http://${ENGINE_HOST}:${ENGINE_PORT}/api/status"
   local end=$((SECONDS + START_TIMEOUT_SECONDS))
 
   while [[ $SECONDS -lt $end ]]; do
@@ -109,5 +114,13 @@ case "${1:-}" in
 esac
 
 stop_engine
-start_engine
+# With the launchd job loaded, launchd is the only thing that may start the
+# engine: a nohup'd copy raced KeepAlive's respawn, won the port, and left an
+# unsupervised engine while launchd crash-looped beside it (2026-12-05 00:29).
+if launchctl print "gui/$(id -u)/${LAUNCHD_LABEL}" >/dev/null 2>&1; then
+  echo "[restart] restarting launchd job ${LAUNCHD_LABEL}"
+  launchctl kickstart -k "gui/$(id -u)/${LAUNCHD_LABEL}"
+else
+  start_engine
+fi
 verify_engine

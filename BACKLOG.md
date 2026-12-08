@@ -6,6 +6,20 @@ _(none yet — the automation-debt stories below are independent, no chain)_
 
 ## Ideation
 
+### US-CUS-CODEX-PATH-01: Codex tray app falls back to the submodule path, not the old codex-usage-systray symlink [0d]
+
+> Origin: mop 2026-12-08: codex-usage-systray became a submodule (8e814b2); ~/projects-local/codex-usage-systray kept as a symlink only because the built app hardcodes it
+
+**As a** operator running the Codex menu bar app,
+**I want** the app engine fallback to name ~/projects/claude-usage-systray/codex-usage-systray and the app rebuilt from that source,
+**so that** the compatibility symlink at ~/projects-local/codex-usage-systray can be removed without breaking the app engine spawn.
+
+**Acceptance Criteria:**
+- [ ] AC-01: codex-usage-systray/Sources/AppDelegate.swift engineDirCandidates names /Users/jcords-macmini/projects/claude-usage-systray/codex-usage-systray instead of /Users/jcords-macmini/projects/codex-usage-systray; committed in the submodule and the pointer bumped in claude-usage-systray
+- [ ] AC-02: the app is rebuilt (xcodegen generate + xcodebuild) and the dist/ bundle replaced; with the symlink renamed away, the app started with the engine stopped spawns it and GET 127.0.0.1:17421/api/health answers 200
+- [ ] AC-03: the symlink ~/projects-local/codex-usage-systray is removed and the registry line in 00_Governance registry/repos/unnumbered.md no longer mentions it
+
+**Priority:** P3 · **Effort:** S · **State:** Ideation
 ### US-CUS-ENGINE-MEM-01: Engine cache warmup must stay bounded in memory (33 GB orphan, 2026-11-26) [0d]
 
 > Origin: STEUB session 2026-11-26 disk-pressure diagnosis

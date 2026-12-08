@@ -15,11 +15,11 @@ _(none yet — the automation-debt stories below are independent, no chain)_
 **so that** the compatibility symlink at ~/projects-local/codex-usage-systray can be removed without breaking the app engine spawn.
 
 **Acceptance Criteria:**
-- [ ] AC-01: codex-usage-systray/Sources/AppDelegate.swift engineDirCandidates names /Users/jcords-macmini/projects/claude-usage-systray/codex-usage-systray instead of /Users/jcords-macmini/projects/codex-usage-systray; committed in the submodule and the pointer bumped in claude-usage-systray
-- [ ] AC-02: the app is rebuilt (xcodegen generate + xcodebuild) and the dist/ bundle replaced; with the symlink renamed away, the app started with the engine stopped spawns it and GET 127.0.0.1:17421/api/health answers 200
-- [ ] AC-03: the symlink ~/projects-local/codex-usage-systray is removed and the registry line in 00_Governance registry/repos/unnumbered.md no longer mentions it
+- [x] AC-01: codex-usage-systray/Sources/AppDelegate.swift engineDirCandidates names /Users/jcords-macmini/projects/claude-usage-systray/codex-usage-systray instead of /Users/jcords-macmini/projects/codex-usage-systray; committed in the submodule and the pointer bumped in claude-usage-systray — submodule f2e624e
+- [x] AC-02: the app is rebuilt (xcodegen generate + xcodebuild) and the dist/ bundle replaced; with the symlink renamed away, the app started with the engine stopped spawns it and GET 127.0.0.1:17421/api/health answers 200 — 2026-12-08 23:03: launchd job booted out, health 000; app pid 12181 spawned engine pid 12271 (PPID 12181, cwd the submodule), health 200; launchd job restored after
+- [x] AC-03: the symlink ~/projects-local/codex-usage-systray is removed and the registry line in 00_Governance registry/repos/unnumbered.md no longer mentions it — also repointed registry/smokes/server-3.json and the cli-registry.db server-3 row (path + smoke), which ran through the symlink; verify_smoke_seed server-3: checked 1, bad {}
 
-**Priority:** P3 · **Effort:** S · **State:** Ideation
+**Priority:** P3 · **Effort:** S · **State:** Done
 ### US-CUS-ENGINE-MEM-01: Engine cache warmup must stay bounded in memory (33 GB orphan, 2026-11-26) [0d]
 
 > Origin: STEUB session 2026-11-26 disk-pressure diagnosis

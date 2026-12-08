@@ -1,0 +1,74 @@
+# owner: claude-usage-systray
+# tenet-bypass: do-no-harm — DAG audit 2026-12-03 F12 (Q2451): 127.0.0.1 + --max-time on the health probes
+# Usage Engines Watchdog — monitors both Claude and Codex usage engines
+# Runs every 5 minutes. Restarts via launchctl if down.
+# Copy to ~/.config/dagu/dags/ to activate
+#
+# Probes use 127.0.0.1, not localhost, and --max-time 5: on 2026-12-03
+# localhost:17421 answered in 1.07 s (timed out at 10 s earlier the same day)
+# where 127.0.0.1 answered in 0.9 ms. A probe without a cap made a slow
+# answer look like a dead engine and kickstarted a healthy one.
+# 2026-12-04: the same 127.0.0.1 probe answered in 4.04 s, so --max-time 5 was
+# the edge; 113 of 311 runs in a week killed a healthy engine (exit -15).
+# Now 20 s and two consecutive misses. Exit 5 only when a restart did not help.
+
+schedule: "*/5 * * * *"
+hist_retention_days: 1  # DAG audit 2026-12-03 item 10: a poller keeps 1 day of run dirs, not 7
+tags:
+  - monitoring
+  - usage
+
+steps:
+  - name: check-claude-engine
+    with:
+      shell: bash
+    run: |
+      # Two consecutive misses before a restart (2026-12-04: the Codex probe at
+      # --max-time 5 timed out on a healthy engine that answered in 4.04 s, and
+      # kickstart -k killed it 113 times in a week). A miss marker survives
+      # between runs; one slow answer costs nothing, two in a row restart.
+      STATE="$HOME/.local/state/usage-engines-watchdog"; mkdir -p "$STATE"
+      MISS="$STATE/claude.miss"
+      if curl -sf --max-time 20 http://100.92.111.112:17420/api/health > /dev/null 2>&1; then
+        echo "Claude usage engine healthy"; rm -f "$MISS"; exit 0
+      fi
+      if [ ! -f "$MISS" ]; then
+        touch "$MISS"; echo "Claude usage engine: miss 1 of 2 — no restart yet"; exit 0
+      fi
+      rm -f "$MISS"
+      echo "Claude usage engine DOWN on two consecutive probes — restarting via launchctl"
+      launchctl kickstart -k gui/$(id -u)/com.claude-usage-engine 2>/dev/null || {
+        launchctl bootout gui/$(id -u)/com.claude-usage-engine 2>/dev/null
+        launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.claude-usage-engine.plist 2>/dev/null
+      }
+      sleep 5
+      if curl -sf --max-time 20 http://100.92.111.112:17420/api/health > /dev/null 2>&1; then
+        echo "Claude engine restarted successfully"
+      else
+        echo "WARN: Claude engine failed to restart"; exit 5
+      fi
+
+  - name: check-codex-engine
+    with:
+      shell: bash
+    run: |
+      STATE="$HOME/.local/state/usage-engines-watchdog"; mkdir -p "$STATE"
+      MISS="$STATE/codex.miss"
+      if curl -sf --max-time 20 http://127.0.0.1:17421/api/health > /dev/null 2>&1; then
+        echo "Codex usage engine healthy"; rm -f "$MISS"; exit 0
+      fi
+      if [ ! -f "$MISS" ]; then
+        touch "$MISS"; echo "Codex usage engine: miss 1 of 2 — no restart yet"; exit 0
+      fi
+      rm -f "$MISS"
+      echo "Codex usage engine DOWN on two consecutive probes — restarting via launchctl"
+      launchctl kickstart -k gui/$(id -u)/com.codex-usage-engine 2>/dev/null || {
+        launchctl bootout gui/$(id -u)/com.codex-usage-engine 2>/dev/null
+        launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.codex-usage-engine.plist 2>/dev/null
+      }
+      sleep 5
+      if curl -sf --max-time 20 http://127.0.0.1:17421/api/health > /dev/null 2>&1; then
+        echo "Codex engine restarted successfully"
+      else
+        echo "WARN: Codex engine failed to restart"; exit 5
+      fi

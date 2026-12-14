@@ -31,3 +31,17 @@ drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
 **Cost if adopted:** no new dependencies; engine changes in codeburn.py/stats.py plus dashboard panels. Optional sampled classifier would add per-run model cost [unmeasured].
 **Revisit-if:** Anthropic publishes a revised appendix or a follow-up with different definitions; or the turnOrigin field disappears from Claude Code JSONL.
 **Ref:** BACKLOG US-CUS-ORIGIN-01, US-CUS-AGENTTIME-01, US-CUS-OUTCOME-01 (pending)
+
+## R3 — Show HN: Cheapskate – Track and cut Claude Code token re-read burn — reject
+
+**Artifact:** Show HN: Cheapskate – Track and cut Claude Code token re-read burn — https://news.ycombinator.com/item?id=50852855
+**Question:** does it enhance claude-usage-systray?
+**What it does:** [inference] Cheapskate pairs agent frugality rules with a Node meter that attributes Claude Code context re-send cost to files and tools. Existing session tooling covers most of it, and the evidence is one 13% run on a small task.
+**Evidence:** stored snapshot SHA-256 8a697863a367d53a88432458c87dbe576c23925ee2de08bbc72c16f894cbd5f0; runtime capability [unmeasured].
+**Verdict:** reject
+**Justification:** [inference] Transcript-level cost attribution is a partial gap. migrate_sessions already aggregates per-message token counts from Claude Code session JSONL into the token budget database. session_shape_audit already classifies tool calls (discovery, impl, verify, ceremony) per session. Neither one attributes re-sent context (tokens × turns resident) to specific Read/Bash calls or files, and neither flags waste patterns such as re-reads, whole-file reads or narration turns. Adopting this would add a Node CLI and plugin outside the stack, rules that overlap existing agent guidance, and an upsell-bearing third-party repo. The only benefit evidence is a single run with a 13% saving. A similar plugin, tokensaver, was rejected earlier. The attribution method (tokens × turns in context, per-file) is the reusable idea. It could be added natively to session_shape_audit later if long-session data shows re-send waste dominating.
+**Cost if adopted:** n/a
+**Revisit-if:** —
+**Ref:** gap:170 rev:c894f23c72e24b418c853bda6fef370a
+source: gap 170
+drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)

@@ -59,3 +59,17 @@ drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
 **Ref:** gap:180 rev:f55db9310e0741e2b9baa6e643b71e69
 source: gap 180
 drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
+
+## R5 — Show HN: Tokenkitty – self-hosted dashboard for AI coding agent spend — reject
+
+**Artifact:** Show HN: Tokenkitty – self-hosted dashboard for AI coding agent spend — https://news.ycombinator.com/item?id=50920502
+**Question:** does it enhance claude-usage-systray?
+**What it does:** [inference] Tokenkitty is an alpha-stage, team-oriented, self-hosted AI coding spend dashboard (Docker/Postgres server plus per-machine collectors). claude-usage-systray already covers local Claude/Codex usage; the remaining multi-vendor and team rollup doesn't justify the cost or the alpha risk.
+**Evidence:** stored snapshot SHA-256 b16b4fe6fb2ed012b6745ec69bdd891e308db1ecbf224b2e01e0e984d9cefebf; runtime capability [unmeasured].
+**Verdict:** reject
+**Justification:** [inference] claude-usage-systray (including the codex usage systray, which is part of it) already shows per-tool local usage for Claude Code and Codex. Tokenkitty adds multi-vendor rollup (Cursor, Copilot, Antigravity, OpenCode, Gemini CLI), cost per merged PR, team/person attribution, budgets and alerts, and vendor admin-API importers. Those are team/fleet features for an org with several developers and several bills. For a single operator they are a marginal gap. The cost is an always-on Docker Compose + Postgres server, per-machine collectors and a reverse proxy with HTTPS, outside the Python/FastAPI/SQLite local-first stack. It is alpha: vendor importers are untested against live admin accounts, and breaking changes are expected before 1.0. The adopt gate already parked it on these grounds. A cheaper path is borrowing ideas (per-repo attribution from the git remote, API-list-price cost estimation, ccusage as a reference for checking totals) into claude-usage-systray if the need arises.
+**Cost if adopted:** n/a
+**Revisit-if:** —
+**Ref:** gap:182 rev:d4e0eae4abe440389656b862b86b46fa
+source: gap 182
+drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)

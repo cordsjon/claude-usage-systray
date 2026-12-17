@@ -45,3 +45,17 @@ drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
 **Ref:** gap:170 rev:c894f23c72e24b418c853bda6fef370a
 source: gap 170
 drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
+
+## R4 — Show HN: agentenv – Switch between Claude and Codex accounts per project — adopt
+
+**Artifact:** Show HN: agentenv – Switch between Claude and Codex accounts per project — https://news.ycombinator.com/item?id=50905283
+**Question:** does it enhance claude-usage-systray?
+**What it does:** [inference] agentenv pins Claude Code/Codex config dirs per folder via POSIX shims and leaves ~/.claude untouched. It adds account switching beside the systray's usage display. Adopt a time-boxed trial and check whether systray reads usage from profile dirs. README claims are unverified.
+**Evidence:** stored snapshot SHA-256 a870395542b931ca7a6449094e3acd87aa0d3d041e356a62ddf8cc5329e7c83a; runtime capability [unmeasured].
+**Verdict:** adopt
+**Justification:** [inference] claude-usage-systray covers usage display only and has no per-folder or per-shell account switching path. project_cc_switch_eval_queued is still unevaluated. Nearest registry match is memory_store_unify, which unifies cwd-derived Claude memory stores but does not choose CLAUDE_CONFIG_DIR or CODEX_HOME per project. agentenv would put sessions under ~/.agentenv/profiles/<name>/{claude,codex}. A systray that reads only ~/.claude and ~/.codex would undercount usage for those profiles, including the codex usage that project_codex_usage_systray_is_part_of_claude_usage_systray folds into this project. Adopting tests both the switching workflow and the systray's assumptions about which config dir to read.
+**Cost if adopted:** [unmeasured]
+**Revisit-if:** —
+**Ref:** gap:180 rev:f55db9310e0741e2b9baa6e643b71e69
+source: gap 180
+drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)

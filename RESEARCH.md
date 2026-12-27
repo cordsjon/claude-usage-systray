@@ -73,3 +73,17 @@ drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
 **Ref:** gap:182 rev:d4e0eae4abe440389656b862b86b46fa
 source: gap 182
 drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
+
+## R6 — Show HN: Allowance – Claude Code and Codex limits without touching credentials — reject
+
+**Artifact:** Show HN: Allowance – Claude Code and Codex limits without touching credentials — https://news.ycombinator.com/item?id=50982926
+**Question:** does it enhance claude-usage-systray?
+**What it does:** [inference] Allowance is a macOS 15+ menu-bar app showing Claude Code and Codex 5-hour and weekly limits. It duplicates claude-usage-systray, which already covers Claude and Codex usage, and its approach of injecting a status line and reading internal config is fragile.
+**Evidence:** stored snapshot SHA-256 ecbeeda7d4787243fd32a81d795df0a37b75ac0de7437772c45b0a7b5a1b41dc; runtime capability [unmeasured].
+**Verdict:** reject
+**Justification:** [inference] There is little real gap. claude-usage-systray already covers this capability, and project_codex_usage_systray_is_part_of_claude_usage_systray folds Codex into it. Adopting Allowance would add a second always-on background app showing the same numbers. It would also add costs: it writes its own status line into Claude Code settings, reads internal Claude Code and Codex files and logs, and relies on detection heuristics with documented blind spots (alias or function-scoped CLAUDE_CONFIG_DIR and CODEX_HOME, unrecognised account formats). It is macOS-only and offers no CLI or local-service integration. Its account handling also overlaps the queued project_cc_switch_eval_queued work. The most useful parts are techniques the existing project could borrow later: querying limits through `claude -p "/usage"` and `codex app-server` instead of touching credentials, showing stale readings as dashes, ignoring future-dated readings, and taking status-line commands only from /usr/bin and /bin. These
+**Cost if adopted:** n/a
+**Revisit-if:** —
+**Ref:** gap:199 rev:dc5fc2477f5147248578b6ea1de8d80c
+source: gap 199
+drafted-by: gap loop (claude-opus-5-5, from untrusted evidence)
